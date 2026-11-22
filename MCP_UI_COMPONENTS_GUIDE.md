@@ -1,13 +1,13 @@
 # Adding MCP UI Components to dicom-mcp
 
-This guide shows how to add MCP UI components to your Python FastMCP server **without needing React or Vue.js**. MCP UI components are just HTML files served as MCP resources.
+This guide shows how to add MCP UI components to the Python FastMCP server with plain HTML. The sample page, helper, and manifest entry are already in the tree. The server does not register them, and no tool points at the page, so the Inspector will not open it as an interactive panel until the steps in `INTEGRATE_UI_COMPONENTS.md` are applied.
 
 ## What Are MCP UI Components?
 
 MCP UI components are HTML files that:
 - Are served as MCP resources with special MIME type `application/vnd.mcp.ui`
 - Can be referenced by tools via `_meta.ui.resourceUri`
-- Work in MCP Jam, Claude Desktop, and other MCP-compatible clients
+- Can be rendered by a client that supports MCP UI, after the server registers them and a tool references the URI
 - Use vanilla JavaScript (no framework required!)
 
 ## Step 1: Create UI Component Directory
@@ -349,7 +349,7 @@ async def serve_ui_component(component_id: str):
 ## Benefits of This Approach
 
 ✅ **No React/Vue Required** - Pure HTML/CSS/JS  
-✅ **Works with MCP Jam** - UI components appear in MCP Jam's UI panel  
+✅ **Works with MCP clients** - UI components appear in clients that render them, such as Claude Desktop  
 ✅ **Works with Claude Desktop** - Native MCP UI support  
 ✅ **Backward Compatible** - Your existing tools still work  
 ✅ **Progressive Enhancement** - Tools work with or without UI  
@@ -364,7 +364,7 @@ async def serve_ui_component(component_id: str):
 
 2. Enhance your FastAPI web UI to embed these components
 
-3. Test in MCP Jam to see UI components in action
+3. Test in the MCP Inspector or Claude Desktop to see UI components in action
 
 ## Resources
 

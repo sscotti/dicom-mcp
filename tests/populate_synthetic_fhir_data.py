@@ -12,7 +12,7 @@ Usage:
     python tests/populate_synthetic_fhir_data.py
     
 Requirements:
-    - Local HAPI FHIR server running (docker-compose -f tests/docker-compose-fhir.yaml up -d)
+    - Local HAPI FHIR server running (docker compose up -d hapi-fhir)
     - httpx installed (pip install httpx)
 """
 
@@ -308,7 +308,7 @@ if __name__ == "__main__":
     except httpx.ConnectError:
         print(f"ERROR: Could not connect to {FHIR_BASE_URL}")
         print("Make sure HAPI FHIR server is running:")
-        print("  docker-compose -f tests/docker-compose-fhir.yaml up -d")
+        print("  docker compose up -d hapi-fhir")
     except Exception as e:
         print(f"ERROR: {e}")
         import traceback

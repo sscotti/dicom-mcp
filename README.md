@@ -3,9 +3,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![MCP Python SDK](https://img.shields.io/badge/MCP-Python%20SDK-blue)](https://github.com/modelcontextprotocol/python-sdk)
 [![FastMCP](https://img.shields.io/badge/FastMCP-2.0-blue)](https://github.com/jlowin/fastmcp)
-[![MCP JAM](https://img.shields.io/badge/MCP-JAM-orange)](https://www.mcpjam.com)
+[![MCP Inspector](https://img.shields.io/badge/MCP-Inspector-orange)](https://github.com/modelcontextprotocol/inspector)
 
-This version uses [MCP Jam](https://www.mcpjam.com) exclusively for development, testing, and LLM integration. Note that if you are using the Cursor IDE, or others, you can configure the IDE to also access the server in some cases, in `~/.cursor/mcp.json`, etc. See <https://cursor.com/docs/context/mcp#what-is-mcp> for details.
+Test the server locally with the [official MCP Inspector](https://github.com/modelcontextprotocol/inspector). No account is required. Cursor and other MCP clients can also attach to it through `~/.cursor/mcp.json`. See <https://cursor.com/docs/context/mcp#what-is-mcp>.
 
 Enables AI assistants to query, read, and move data on PACS using the standard Model Context Protocol (MCP), with Orthanc as the reference implementation.  You can use your own APIKEY (e.g. for ChatGPT) and run it locally for development using ChatGPT as the LLM.  Also integrated with FHIR and a mini-RIS DB.
 
@@ -29,15 +29,13 @@ Enables AI assistants to query, read, and move data on PACS using the standard M
 Install using pip by cloning the repository:
 
 ```bash
-# Clone and set up development environment
+# Clone and set up development environment. Python 3.12 or newer.
 gh repo clone sscotti/dicom-mcp
 cd dicom-mcp
+cp .env.example .env
 
-# Create and activate virtual environment
 python3 -m venv venv
 source venv/bin/activate
-
-# Install with dependencies
 pip install -e ".[dev]"
 ```
 
@@ -98,78 +96,43 @@ mini_ris:
 > DICOM-MCP is not meant for clinical use, and should not be connected with live hospital databases or databases with patient-sensitive data. Doing so could lead to both loss of patient data, and leakage of patient data onto the internet. DICOM-MCP can be used with locally hosted open-weight LLMs for complete data privacy.
 >
 > [!NOTE]
-> This project uses **MCP Jam** for development, testing, and LLM integration needs. The `mcp-config.example.json` file is provided as a template with relative paths that you can adapt to your setup.  That can be imported as JSON into MCPJAM to configure the interface.
+> Use the official MCP Inspector to call tools against a local server. `mcp-config.example.json` is a template for Cursor and other MCP clients. Replace the placeholder paths before use.
 
 ### Docker Container Setup (Orthancs, FHIR, PostGres and MySQL)
 
 ```bash
-docker-compose up -d
-dotenv run -- pytest # uploads dummy pdf data to ORTHANC server
+docker compose up -d
+pytest
 ```
 
-UI at [https://localhost:8042](https://localhost:8042) and [https://localhost:8043](https://localhost:8043), note that the repo is configured with TLS certs, so https.
+Orthanc uses the TLS certificates in this repo, so the web UIs are [https://localhost:8042](https://localhost:8042) and [https://localhost:8043](https://localhost:8043). The whole-slide imaging plugin is disabled in both Orthanc configs because it fails its startup check on `orthancteam/orthanc:25.10.5-full`.
 
-HAPI FHIR will be available at [http://localhost:8080/fhir](http://localhost:8080/fhir)
+HAPI FHIR is at [http://localhost:8080/fhir](http://localhost:8080/fhir). Copy `.env.example` to `.env` before `pytest` so the tests use HTTPS and the DICOM TLS mode in that file.
 
 See [FHIR Servers Guide](FHIR_SERVERS.md) for detailed configuration options including Firely test server and SIIM integration.
 
-### 🔌 Using with MCP Jam (Recommended)
+### 🔌 Using the MCP Inspector
 
-**MCP Jam** is an alternative tool for testing and exploring your DICOM MCP server. It offers a web interface with **Guest Mode** for immediate testing without any setup. For a self-contained solution, use the Custom Web UI above!
-
-> **Note**: MCP Jam Guest Mode may have limitations on certain features like the Resources panel. Resources are still fully accessible via the `list_saved_resources` and `get_saved_resource` tools, which work in Guest Mode. For full Resources panel support, you may need to use an account.
-
-**Start MCP Jam:**
+The [official MCP Inspector](https://github.com/modelcontextprotocol/inspector) (`@modelcontextprotocol/inspector`) lists and calls this server's tools in the browser. It does not require an account. From the project root, with the virtualenv already created:
 
 ```bash
-# Navigate to your dicom-mcp directory
-cd /path/to/dicom-mcp
-
-# Activate your virtual environment
-source venv/bin/activate
-
-# Start MCP Jam (use latest or beta)
-npx -y @mcpjam/inspector@latest
-# or
-npx -y @mcpjam/inspector@beta
+PYTHONPATH=src npx @modelcontextprotocol/inspector@latest \
+  venv/bin/python -m dicom_mcp configuration.yaml --transport stdio
 ```
 
-**Setup Server in MCP Jam:**
+The command prints a localhost URL and opens it. Use the **Tools**, **Prompts**, and **Resources** tabs. Saved references are also available through the `list_saved_resources` and `get_saved_resource` tools.
 
-1. **Click "Guest Mode"** in the MCP Jam interface (no account required)
-2. **Add Server Manually** with these settings, or import `mcp-config.example.json` as a template:
-   * **Server Name**: `DICOM MCP`
-   * **Command**: `{path_to_venv}/bin/python` (e.g., `venv/bin/python` or absolute path)
-   * **Arguments**: `-m dicom_mcp configuration.yaml --transport stdio`
-   * **Environment Variables**:
-     * Name: `PYTHONPATH`
-     * Value: `src` (relative) or absolute path to `src` directory
-   * **Working Directory**: Path to your dicom-mcp project root
+To list tools from the shell:
 
-**Example Configuration (macOS/Linux):**
-
-* **Command**: `/absolute/path/to/dicom-mcp/venv/bin/python`
-* **Arguments**: `-m dicom_mcp configuration.yaml --transport stdio`
-* **Environment Variable**: `PYTHONPATH` = `/absolute/path/to/dicom-mcp/src`
-
-**MCP Jam Interface:**
-
-![MCP JAM Interface](images/mcpjam.jpg)
-
-**Configure LLM in MCP Jam:**
-
-1. Go to the **Settings** tab
-2. Add your API keys for LLM providers:
-   * **OpenAI** - For GPT-4, GPT-4o, o1, etc.
-   * **Anthropic** - For Claude 3.5 Sonnet, Claude Opus, etc.
-   * **Google Gemini** - For Gemini 2.5 Pro, Flash, etc.
-   * **Deepseek** - For Deepseek Chat, Reasoner
-   * **Ollama** - Auto-detects local models (no API key needed)
-3. Go to the **Playground** tab to start chatting with your DICOM server
+```bash
+PYTHONPATH=src npx @modelcontextprotocol/inspector@latest --cli \
+  venv/bin/python -m dicom_mcp configuration.yaml --transport stdio \
+  --method tools/list
+```
 
 **Using Your OpenAI API Key in Cursor IDE:**
 
-> **Note**: For MCP server development and testing, **MCP Jam is recommended**. Cursor is better for general code development with MCP tools available in context.
+> **Note**: Use the MCP Inspector to exercise tools. Use Cursor when you want those tools available while editing this repo.
 
 If you want to use Cursor IDE with ChatGPT for coding tasks:
 
@@ -193,63 +156,42 @@ This gives you ChatGPT-powered AI in Cursor with persistent system prompts and f
 
 For better LLM interactions, you can configure a system prompt:
 
-* **In MCP Jam**: Copy the content from `system_prompt.txt` into the system prompt field in the Playground tab when starting a new session.
-* **In Cursor IDE**: Set the system prompt in Cursor's settings (persists between sessions) - see [CURSOR_SETUP.md](CURSOR_SETUP.md) for details.
-* **Via Tool**: Use the `get_system_prompt` tool in either interface to retrieve the prompt text automatically.
+* **In Cursor IDE**: Set the system prompt in Cursor's settings (persists between sessions). See [CURSOR_SETUP.md](CURSOR_SETUP.md).
+* **Via Tool**: Call `get_system_prompt` and copy the returned text into the client you are using.
 
-> **Note**: MCP Jam Guest Mode may not persist system prompts between sessions. Cursor IDE settings persist. Keep `system_prompt.txt` handy or use the `get_system_prompt` tool for quick access.
-
-**MCP Jam Features:**
-
-* ✅ **Guest Mode**: No account required - start testing immediately
-* ✅ **Beautiful UI**: Modern interface with AI provider logos
-* ✅ **Easy Setup**: Simple server configuration with clear forms
-* ✅ **Real-time Testing**: Interactive tool execution with immediate results
-* ✅ **Full Functionality**: Access to all DICOM, FHIR, RIS, and reporting tools
-* ✅ **LLM Playground**: Test your DICOM server with various LLMs
-* ✅ **Community Driven**: Active development with regular updates
-
-**Note on Resources**: Resources are registered with FastMCP and accessible via:
-
-* **Tools** (works in Guest Mode): Use `list_saved_resources` and `get_saved_resource` tools to access resources
-* **Resources Panel** (may require account): Native MCP resources protocol - visible in Resources tab if supported by your MCP Jam mode
-
-**MCP Jam Tabs:**
-
-* **Servers Tab**: Manage and connect to your DICOM MCP server
-* **Tools Tab**: Browse and test all available tools interactively
-* **Playground Tab**: Chat with your DICOM server using configured LLMs
-* **Settings Tab**: Configure API keys and LLM providers
+The Inspector is for calling tools. Cursor keeps the system prompt between sessions.
 
 **Available DICOM Tools:**
 
 * `verify_connection` - Test DICOM connectivity
 * `list_dicom_nodes` - Show configured servers
 * `query_patients` - Search for patients
-* `query_studies` - Find studies by criteria
-* `query_series` - Locate series within studies
-* `query_instances` - Find individual DICOM images
+* `query_studies` - Find studies. On Orthanc, each study includes its series
 * `extract_pdf_text_from_dicom` - Extract text from DICOM PDFs
-* `move_series` / `move_study` - Transfer DICOM data
+* `move_study` - Transfer a study to another DICOM node
 * `switch_dicom_node` - Change active server
 * `get_attribute_presets` - Show query detail levels
+
+Series and instance queries, and a series move, are methods on `DicomClient` (`query_series`, `query_instance`, `move_series`). Pytest calls those methods directly. They are not separate MCP tools.
 
 **Available FHIR Tools (when FHIR is configured):**
 
 * `verify_fhir_connection` - Test FHIR server connectivity
 * `list_fhir_servers` - List configured FHIR servers
 * `switch_fhir_server` - Switch to a different FHIR server without restarting
-* `fhir_search_patient` - Search for Patient resources
-* `fhir_search_imaging_study` - Search for ImagingStudy resources
+* `fhir_search_resource` - List or search resources. A blank call returns a short page of Patient, ImagingStudy, ServiceRequest, and DiagnosticReport. Set `resource_type` for one type, including Observation. `query` is optional, for example `name=Smith`. Each match is an id and a short summary; use `fhir_read_resource` for the full resource
+* `fhir_get_capabilities` - Summarize what the server supports. The full statement is omitted because it stalls the browser
 * `fhir_read_resource` - Read any FHIR resource by type and ID
-* `fhir_create_resource` - Create new FHIR resources (Patient, ImagingStudy, ServiceRequest, etc.)
+* `fhir_create_resource` - Create new FHIR resources
 * `fhir_update_resource` - Update existing FHIR resources
+* `fhir_delete_resource` - Delete a FHIR resource by type and ID
 
 See [FHIR_SERVERS.md](FHIR_SERVERS.md) for configuration details.
 
 **Mini-RIS Tools (when MySQL is configured):**
 
 * `list_mini_ris_patients` - Browse patient demographics stored in the mini-RIS schema (filter by MRN or name)
+* `list_mini_ris_orders` - Browse orders, optionally by MRN, status, or accession number
 * `create_mwl_from_order` - Create a DICOM Modality Worklist entry from an existing mini-RIS order
 * `create_synthetic_cr_study` - Generate synthetic CR DICOM images and send to PACS (virtual modality)
 
@@ -321,7 +263,7 @@ Each procedure includes typical view projections (AP, PA, Lateral, Oblique) and 
 
 **MWL/MPPS Services:**
 
-The project includes integrated Modality Worklist (MWL) and Modality Performed Procedure Step (MPPS) services for managing imaging workflow:
+Modality Worklist (MWL) and Modality Performed Procedure Step (MPPS) live in `dicom-mwl-mpps/` in this repo. That tree is the `ris-integration-baseline` snapshot from [`dicom-mwl-mpps`](https://github.com/sscotti/dicom-mwl-mpps). Start it from this repo with the commands below. `make dev-setup` inside `dicom-mwl-mpps/` starts that package's own Compose file, including a second MySQL on port 3306, and collides with this stack.
 
 * **mwl-mpps** (port 4104) - DICOM SCP for MWL queries and MPPS N-CREATE/N-SET operations
 * **mwl-api** (port 8000) - FastAPI REST interface for creating and managing MWL entries from mini-RIS orders
@@ -375,7 +317,7 @@ The `create_mwl_from_order` tool automates MWL creation from mini-RIS orders:
 
 ```python
 # Example: Patient arrives, technician creates MWL from order
-# In MCP Jam or via LLM:
+# In the MCP Inspector or via an LLM:
 create_mwl_from_order(
     order_id=1,
     scheduled_station_aet="ORTHANC"
@@ -619,7 +561,7 @@ reports:
                  │
 ┌────────────────▼────────────────────────────────────────┐
 │ 3. PACS Storage (Orthanc)                               │
-│    Images viewable at http://localhost:8042             │
+│    Images viewable at https://localhost:8042            │
 └────────────────┬────────────────────────────────────────┘
                  │
 ┌────────────────▼────────────────────────────────────────┐
@@ -640,16 +582,11 @@ reports:
 To test orchestration workflows, populate your local HAPI FHIR server with synthetic data:
 
 ```bash
-# Populate synthetic data
+docker compose up -d hapi-fhir
 python tests/populate_synthetic_fhir_data.py
 ```
 
-This creates:
-
-* 5 test patients with realistic demographics
-* ServiceRequests (orders) for imaging studies
-* ImagingStudies linked to patients
-* DiagnosticReports with findings
+This creates five patients (Smith, Johnson, Williams, Brown, and Davis), an order and an imaging study for each, and a diagnostic report for the studies that are not in the future. List them with `fhir_search_resource` and `resource_type` set to `Patient`.
 
 ### 🔄 Orchestration Workflows
 
@@ -662,47 +599,30 @@ The MCP server enables end-to-end radiology workflows combining FHIR and DICOM:
 
 ### 🔧 Development & Debugging
 
-**MCP Jam** is the recommended tool for development, testing, and debugging your DICOM MCP server.
+The official MCP Inspector is the tool for development, testing, and debugging this server. It runs locally and does not require an account.
 
 **Development Workflow:**
 
-1. **Start Docker**: `docker-compose up -d`
-2. **Load test data**: `dotenv run -- pytest` (uploads sample DICOM data)
-3. **Start MCP Jam**: `npx -y @mcpjam/inspector@latest` or `npx -y @mcpjam/inspector@beta`
-4. **Test tools**: Use the Tools tab to test all DICOM operations interactively
-5. **Test with LLMs**: Use the Playground tab to test natural language interactions
-6. **Debug issues**: Check Server Notifications for errors and detailed logging
+1. **Start Docker**: `docker compose up -d`
+2. **Load test data**: `pytest` after copying `.env.example` to `.env`
+3. **Start the Inspector** with the command in [Using the MCP Inspector](#-using-the-mcp-inspector)
+4. **Call tools** from the Tools tab and read the message log beside it
 
-**Benefits of MCP Jam for Development:**
+### 🎨 Custom Web UI
 
-* ✅ **Guest Mode** - No account required, works immediately
-* ✅ **Real-time testing** of all DICOM tools with immediate feedback
-* ✅ **Interactive interface** for exploring DICOM data and responses
-* ✅ **LLM integration** - Test how AI assistants interact with your server
-* ✅ **Debug logging** - View detailed server notifications and errors
-* ✅ **Tool browser** - Easily discover and test all available tools
-
-### 🎨 Custom Web UI (Self-Contained, experimental !)
-
-**Your own custom web interface** - All in this repo, no external dependencies!
+This repo also includes a small web UI for chat and tool browsing. HAPI FHIR already uses port 8080, so run the UI on 8081:
 
 ```bash
-# Activate virtual environment
 source venv/bin/activate
-
-# Start the custom web UI, experimental !!
-python start_web_ui.py
-
-# Or directly with uvicorn
-uvicorn dicom_mcp.web_ui:app --host 127.0.0.1 --port 8080
+PYTHONPATH=src uvicorn dicom_mcp.web_ui:app --host 127.0.0.1 --port 8081
 ```
 
-The web UI will be available at **<http://127.0.0.1:8080>**
+Open **<http://127.0.0.1:8081>**. Chat calls the tools only when `OPENAI_API_KEY` is set. The tool list works without it.
 
 **Features:**
 
 * ✅ **LLM-Powered Chat** - Intelligent chat with OpenAI integration for natural language queries
-* ✅ **Tool Browser** - Browse and explore all 28 available DICOM/FHIR/RIS tools
+* ✅ **Tool Browser** - Browse and explore the DICOM, FHIR, and mini-RIS tools
 * ✅ **Prompt Management** - Edit and save system prompts optimized for medical imaging
 * ✅ **Tool Execution** - Execute tools directly from chat or UI
 * ✅ **Medical Imaging Focus** - Customized for DICOM and FHIR workflows

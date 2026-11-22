@@ -1,11 +1,12 @@
 # Quick Integration Guide: Adding UI Components to dicom-mcp
 
+The sample files are in the repo. They are not connected to the running server. `server.py` does not call `register_ui_components_from_manifest`, `web_ui.py` has no `/ui/...` route, and no tool sets a UI resource URI. Calling `query_patients` does not open the page. Steps 2 and 4 below are the remaining work.
+
 ## What You Get
 
-✅ **No React/Vue Required** - Pure HTML/CSS/JavaScript  
-✅ **Works in MCP Jam** - UI components appear automatically  
-✅ **Works in Claude Desktop** - Native MCP UI support  
-✅ **Backward Compatible** - Your existing tools still work  
+- Plain HTML, CSS, and JavaScript. No React or Vue.
+- After the registration in Step 2, a client that renders MCP UI resources can show the page.
+- Existing tools keep working. They do not display the page until a tool references it.
 
 ## Step 1: Files Already Created
 
@@ -38,21 +39,13 @@ except Exception as e:
     logger.warning(f"Could not register UI components: {e}")
 ```
 
-## Step 3: Test in MCP Jam
+## Step 3: Test in the MCP Inspector
 
-1. Start your MCP server:
-   ```bash
-   python -m dicom_mcp configuration.yaml --transport stdio
-   ```
+1. Start the server with the Inspector command in the main README.
 
-2. In MCP Jam:
-   - Go to **Resources** tab
-   - You should see "Patient Query UI" listed
-   - Click on it to view the HTML component
+2. Before Step 2, the Resources tab may already list "Patient Query UI" as an ordinary saved resource. Opening it shows the HTML source. It is not an interactive panel, and no tool opens it.
 
-3. In **Playground** tab:
-   - Ask: "Show me the patient query UI"
-   - Or call the `query_patients` tool - MCP Jam may automatically show the UI if configured
+3. After Step 2, the helper also registers `ui://dicom-mcp/patient-query-ui`. A client still opens that only when a tool references the URI. None do.
 
 ## Step 4: Enhance Your FastAPI Web UI
 
@@ -100,11 +93,11 @@ Add each to `manifest.yaml`:
 1. **HTML Files** - Your UI components are plain HTML files
 2. **MCP Resources** - Registered with MIME type `application/vnd.mcp.ui`
 3. **Tool Integration** - Tools can reference UI via `_meta.ui.resourceUri` (when FastMCP supports it)
-4. **MCP Clients** - MCP Jam/Claude Desktop automatically render UI components
+4. **MCP clients** - A client that supports MCP UI can render a component after a tool references its URI. No tool does that yet.
 
 ## Next Steps
 
-1. ✅ Test the patient query UI in MCP Jam
+1. Apply Step 2, then open the resource in the MCP Inspector
 2. Create UI components for your most-used tools
 3. Enhance your FastAPI web UI to embed components
 4. Consider adding MCP SDK JavaScript to components for full interactivity

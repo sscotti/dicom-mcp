@@ -23,7 +23,7 @@ if __name__ == "__main__":
     
     # Start the server
     print("🚀 Starting MCP-FHIR-Orthanc Web UI...")
-    print("📡 Server will be available at: http://127.0.0.1:8080")
+    print("📡 Server will be available at: http://127.0.0.1:8081")
     print("📝 Features:")
     print("   - Interactive chat with DICOM tools")
     print("   - Tool browser and explorer")
@@ -34,7 +34,7 @@ if __name__ == "__main__":
     uvicorn.run(
         app,
         host="127.0.0.1",
-        port=8080,
+        port=8081,
         log_level="info"
     )
 

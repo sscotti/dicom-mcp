@@ -1,143 +1,59 @@
-# DICOM MWL-MPPS Microservice
+# DICOM MWL-MPPS
 
-DICOM Modality Worklist (MWL) and Modality Performed Procedure Step (MPPS) server with REST API and web interface, development version.
+DICOM Modality Worklist (MWL) and Modality Performed Procedure Step (MPPS) service, with a small REST API and web dashboard.
 
-## ✨ Features
-
-- ✅ **DICOM MWL C-FIND SCP**
-- ✅ **FastAPI REST Interface**
-- ✅ **Web Dashboard** - HTML interface for viewing MWL/MPPS entries
-- ✅ **MySQL Database Backend** - Persistent storage with proper schema
-- ✅ **Docker Containerized**fessional Testing Suite** - pytest-based integration tests
-- ✅ **Development Tools**
-
-## 🚀 Quick Start
-
-### Prerequisites
-
-- Docker and Docker Compose
-- `make` (optional, but recommended)
-
-### 1. Clone and Start
+When this directory is the copy inside [dicom-mcp](https://github.com/sscotti/dicom-mcp), start the services from that repo's Compose file:
 
 ```bash
-git clone <repository-url>
-cd dicom-mwl-mpps
+docker compose up -d mwl-mpps mwl-api
+```
 
-# Quick development setup (includes debugging and live reload)
+That uses the parent MySQL service (`mysql`, user `orthanc_ris_app`) and host ports 4104 and 8000. The `make dev-setup` instructions further down start this package on its own, including a separate MySQL on port 3306. Run one of those stacks, not both.
+
+## Services
+
+| Service | Role | Host port |
+|---------|------|-----------|
+| `dicom-mwl-mpps` | MWL C-FIND and MPPS N-CREATE / N-SET | `4104` (container port 104) |
+| `mwl-api` | REST API and HTML dashboard | `8000` |
+| `mysql_db` | MySQL 26.10.0 storage for MWL and MPPS | `3306` |
+
+Worklist files are written to `worklist/` and mounted into both application containers at `/worklist`.
+
+Images are pinned in `docker-compose.yml` and the Dockerfiles: Python 3.11.18, MySQL 26.10.0, and the package versions in each `requirements.txt`.
+
+## Start
+
+Docker and Docker Compose are required. `make` is optional.
+
+`.env.sample` is the configuration template for this package's own Compose stack. Copy it before `make dev-setup`:
+
+```bash
+cp .env.sample .env
+```
+
+Compose reads `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, and `WORKLIST_DIR` from that file.
+
+```bash
 make dev-setup
 ```
 
-### 2. Verify Everything Works
+That builds the images and starts the stack with `docker-compose.override.yml`. The override mounts the service source, reloads the API when its code changes, and adds the test runner. Restart the DICOM container after editing its code. `make production` starts `docker-compose.yml` only.
 
-```bash
-# Check service health
-make health
+- Dashboard: http://localhost:8000
+- API docs: http://localhost:8000/docs
+- DICOM: `localhost:4104`
 
-# View the web interface
-open http://localhost:8000
-
-# Create a test MWL entry and test DICOM functionality
-make test-manual
-```
-
-### 3. Run Integration Tests
-
-```bash
-# Run the full test suite
-make test
-```
-
-## 🏗️ Architecture
-
-- **dicom-mwl-mpps**: Python DICOM service (pynetdicom/pydicom) - handles MWL/MPPS DIMSE operations
-- **mwl-api**: FastAPI REST service - provides HTTP API and web interface  
-- **mysql_db**: MySQL database - persistent storage for MWL/MPPS data
-- **worklist/**: Shared volume - DICOM .wl files accessible by both services
-
-## 📋 API Endpoints
+## API
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/` | GET | Web dashboard with statistics |
-| `/health` | GET | Service health check |
-| `/mwl` | GET | List MWL entries (web interface) |
-| `/mpps` | GET | List MPPS entries (web interface) |
-| `/mwl/create_from_json` | POST | Create MWL entry via JSON |
-| `/docs` | GET | Interactive API documentation |
-
-## 🛠️ Development Commands
-
-The project includes a comprehensive Makefile for easy development:
-
-```bash
-# Get help with all available commands
-make help
-
-# Development workflow
-make dev-setup          # Start with development settings
-make logs               # View all service logs  
-make shell              # Get shell access to DICOM service
-make db-shell           # MySQL shell access
-
-# Testing
-make test               # Run integration tests
-make test-manual        # Create test data and run manual DICOM tests
-
-# Database operations  
-make db-reset           # Reset database (WARNING: destroys data)
-make db-backup          # Backup current database
-
-# Production
-make production         # Start in production mode
-make health             # Check all service health
-```
-
-## 🔧 Configuration
-
-### Environment Variables
-
-Create a `.env` file or set these environment variables:
-
-```bash
-# Database Configuration
-DB_HOST=mysql_db
-DB_USER=root  
-DB_PASSWORD=root
-DB_NAME=orthanc_ris
-DB_PORT=3306
-
-# DICOM Service Configuration
-DICOM_AE_TITLE=MWL-MPPS-SCP
-DICOM_PORT=104
-DICOM_BIND_ADDRESS=0.0.0.0
-DICOM_MAX_ASSOC=10
-
-# API Configuration  
-API_HOST=0.0.0.0
-API_PORT=8000
-API_DEBUG=false
-API_CORS_ORIGINS=*
-
-# Worklist Configuration
-WORKLIST_DIR=/worklist
-WORKLIST_MAX_AGE_DAYS=30
-
-# Logging
-LOG_LEVEL=INFO
-ENVIRONMENT=development
-```
-
-### Development vs Production
-
-The project supports different environments:
-
-- **Development**: Use `make dev-setup` - includes debugging, live reload, verbose logging
-- **Production**: Use `make production` - optimized settings, no debug ports
-
-## 📝 Usage Examples
-
-### Create MWL Entry via REST API
+| `/` | GET | Dashboard |
+| `/health` | GET | Database connectivity |
+| `/mwl` | GET | MWL list |
+| `/mpps` | GET | MPPS list |
+| `/mwl/create_from_json` | POST | Create an MWL entry from JSON |
+| `/docs` | GET | OpenAPI UI |
 
 ```bash
 curl -X POST http://localhost:8000/mwl/create_from_json \
@@ -145,7 +61,7 @@ curl -X POST http://localhost:8000/mwl/create_from_json \
   -d '{
     "AccessionNumber": "TEST123",
     "PatientID": "P1",
-    "PatientName": "DOE^JOHN", 
+    "PatientName": "DOE^JOHN",
     "PatientBirthDate": "19800101",
     "PatientSex": "M",
     "StudyInstanceUID": "1.2.3.4.5",
@@ -156,125 +72,56 @@ curl -X POST http://localhost:8000/mwl/create_from_json \
   }'
 ```
 
-### Query MWL via DICOM C-FIND
+A C-FIND against the worklist, if `findscu` is installed:
 
 ```bash
-# Using findscu (if available)
-findscu localhost 4104 -W -v -d \
-  -k "AccessionNumber" \
-  -k "PatientName" \
-  -k "PatientID"
+findscu localhost 4104 -W -k AccessionNumber -k PatientName -k PatientID
 ```
 
-### MPPS Workflow via DICOM
+## Tests
 
 ```bash
-# The test suite includes automated MPPS testing
 make test
-
-# Or create and run manual MPPS tests  
-python3 docker/mwl-mpps/create_test_mpps.py
-python3 docker/mwl-mpps/test_mpps/test_mpps_client.py localhost 4104 test_mpps/mpps_create.dcm
 ```
 
-## 🧪 Testing
+That runs `docker/mwl-mpps/tests/test_mpps_integration.py` inside Compose: create an MWL entry, N-CREATE an MPPS, N-SET it to completed, and confirm the worklist query drops the completed entry.
 
-### Automated Integration Tests
+`make test-manual` posts one MWL entry and runs `findscu` when that tool is on the host.
 
-The project includes a comprehensive pytest-based test suite:
-
-```bash
-# Run all tests
-make test
-
-# Run tests with verbose output
-docker compose --profile test run --rm test-runner -v
-
-# Test specific functionality
-pytest docker/mwl-mpps/tests/test_mpps_integration.py::TestMWLMPPS::test_mpps_ncreate -v
-```
-
-### Manual Testing
+## Make targets
 
 ```bash
-# Create test data and verify DICOM functionality
-make test-manual
-
-# Check service health
+make help
+make dev-setup     # build and start with the development override
+make production    # start from docker-compose.yml
 make health
-
-# View logs for debugging
 make logs
+make shell         # DICOM container
+make shell-api
+make db-shell
+make db-reset      # deletes the MySQL volume
+make stop
 ```
 
-## 🗄️ Database Schema
+## Database
 
-The system uses a clean, normalized MySQL schema:
+`mysql-init/` is applied only when the data volume is empty:
 
-- **`mwl`** - Modality Worklist entries with patient and procedure information
-- **`mpps`** - Modality Performed Procedure Step tracking  
-- **`dicom_tags`** - Complete DICOM tag reference (4900+ entries)
+- `mwl` — worklist rows and the DICOM dataset blob
+- `mpps` — performed procedure steps
+- `dicom_tags` — DICOM tag reference data
 
-## 🔍 Monitoring & Health Checks
-
-- **Health endpoint**: `GET /health` - Database connectivity check
-- **Service logs**: `make logs` - View real-time logs from all services
-- **Database monitoring**: `make db-shell` - Direct MySQL access
-- **Web dashboard**: Shows MWL/MPPS statistics and system status
-
-## 🚢 Deployment
-
-### Docker Compose (Recommended)
+## Troubleshooting
 
 ```bash
-# Production deployment
-make production
-
-# With custom configuration
-docker compose -f docker-compose.yml up -d
-```
-
-### Service Ports
-
-- **DICOM Server**: `4104` (mapped from container port 104)
-- **REST API**: `8000`  
-- **MySQL**: `3306` (development only)
-
-## 🔧 Troubleshooting
-
-### Common Issues
-
-1. **Empty database errors**: Fixed! The API now handles empty databases gracefully
-2. **Schema conflicts**: Fixed! Removed conflicting table definitions
-3. **Port conflicts**: Use different ports in `.env` if needed
-4. **Database initialization**: Use `make db-reset` to reinitialize
-
-### Getting Help
-
-```bash
-# Check service health
 make health
-
-# View recent logs
 make logs
-
-# Reset everything (nuclear option)
-make clean && make dev-setup
+make db-reset      # reinitializes MySQL; existing rows are deleted
+make clean         # stop and remove volumes
 ```
 
-## 📄 License
+If port 3306, 4104, or 8000 is already taken, stop the other process or change the host mapping in `docker-compose.yml`.
 
-This project is licensed under the **GNU General Public License v3.0 (GPLv3)**.
+## License
 
-**Medical imaging software** - See [LICENSE](LICENSE) for full details.
-
-## 👨‍💻 Contributing
-
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feature-name`
-3. Make changes and test: `make test`
-4. Submit a pull request
-
----
-
-**DICOM MWL-MPPS implementation ready for medical imaging workflows.**
+GNU General Public License v3.0. See [LICENSE](LICENSE).

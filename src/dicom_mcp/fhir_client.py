@@ -9,6 +9,10 @@ from typing import Dict, List, Any, Optional
 from datetime import datetime
 
 
+# Types a blank search browses. A whole-server search is not a FHIR operation.
+BROWSE_RESOURCE_TYPES = ("Patient", "ImagingStudy", "ServiceRequest", "DiagnosticReport")
+
+
 class FhirClient:
     """FHIR REST API client that handles communication with FHIR servers."""
     
@@ -30,25 +34,76 @@ class FhirClient:
     
     def search_resource(
         self, 
-        resource_type: str, 
-        params: Optional[Dict[str, Any]] = None
+        resource_type: str = "",
+        params: Optional[Dict[str, Any]] = None,
+        count: int = 10,
     ) -> Dict[str, Any]:
-        """Search for FHIR resources.
-        
-        Args:
-            resource_type: FHIR resource type (e.g., "Patient", "ImagingStudy", "Observation")
-            params: Search parameters (e.g., {"name": "Smith", "birthdate": "1990-01-01"})
-        
-        Returns:
-            FHIR Bundle resource containing search results
-        
-        Raises:
-            httpx.HTTPStatusError: If the request fails
+        """Search one resource type, or the common clinical types when type is omitted.
+
+        Results are a short list. The raw Bundle is not returned, because a
+        HAPI search page is large enough to stall a browser inspector.
         """
-        url = f"{self.base_url}/{resource_type}"
-        response = httpx.get(url, headers=self.headers, params=params or {}, timeout=30.0, verify=False, follow_redirects=True)
-        response.raise_for_status()
-        return response.json()
+        types = [resource_type] if resource_type else list(BROWSE_RESOURCE_TYPES)
+        searches = []
+        for name in types:
+            query = dict(params or {})
+            query.setdefault("_count", max(1, count))
+            url = f"{self.base_url}/{name}"
+            try:
+                response = httpx.get(
+                    url, headers=self.headers, params=query, timeout=30.0, verify=False, follow_redirects=True
+                )
+                response.raise_for_status()
+            except httpx.HTTPStatusError as exc:
+                searches.append({
+                    "resourceType": name,
+                    "error": f"{exc.response.status_code} {exc.response.text[:300]}",
+                })
+                continue
+            searches.append(self._summarize_bundle(name, response.json()))
+        return {"searches": searches}
+
+    def _summarize_bundle(self, resource_type: str, bundle: Dict[str, Any]) -> dict:
+        matches = []
+        for entry in bundle.get("entry") or []:
+            resource = entry.get("resource") or {}
+            if not resource:
+                continue
+            matches.append({
+                "resourceType": resource.get("resourceType", resource_type),
+                "id": resource.get("id"),
+                "summary": self._resource_summary(resource),
+            })
+        return {
+            "resourceType": resource_type,
+            "total": bundle.get("total", len(matches)),
+            "returned": len(matches),
+            "matches": matches,
+        }
+
+    def _resource_summary(self, resource: Dict[str, Any]) -> str:
+        resource_type = resource.get("resourceType")
+        if resource_type == "Patient":
+            names = resource.get("name") or []
+            if names:
+                name = names[0]
+                if name.get("text"):
+                    return name["text"]
+                given = " ".join(name.get("given") or [])
+                return " ".join(part for part in (given, name.get("family")) if part)
+        for key in ("description", "title"):
+            if resource.get(key):
+                return str(resource[key])
+        code = resource.get("code") or {}
+        if code.get("text"):
+            return code["text"]
+        for coding in code.get("coding") or []:
+            if coding.get("display"):
+                return coding["display"]
+        text = (resource.get("text") or {}).get("div")
+        if text:
+            return " ".join(text.replace("<", " <").split())[:160]
+        return resource.get("id") or ""
     
     def read_resource(
         self, 
@@ -148,15 +203,67 @@ class FhirClient:
         except Exception:
             return {"success": resp.status_code in (200, 202)}
 
-    def get_capabilities(self, resource_type: str = "") -> dict:
-        """Get the FHIR capability statement or the metadata for a resource type."""
-        if resource_type:
-            url = f"{self.base_url}/{resource_type}/$metadata"
-        else:
-            url = f"{self.base_url}/metadata"
+    def get_capabilities(self, resource_type: str = "", summary: bool = True) -> dict:
+        """Get the FHIR capability statement, or a short summary of it.
+
+        A HAPI server's full statement is about 2 MB. Returning that document
+        makes browser inspectors stall while they render it.
+        """
+        # Per-type /$metadata is not supported by HAPI (it returns 400).
+        # Always read the server statement and narrow it locally.
+        url = f"{self.base_url}/metadata"
         resp = httpx.get(url, headers=self.headers, timeout=30.0, verify=False, follow_redirects=True)
         resp.raise_for_status()
-        return resp.json()
+        payload = resp.json()
+        if summary:
+            return self._summarize_capabilities(payload, resource_type)
+        if not resource_type:
+            return payload
+        match = self._resource_entry(payload, resource_type)
+        if match is None:
+            return {"resourceType": payload.get("resourceType"), "resource": None, "message": f"No {resource_type} entry in the capability statement"}
+        return match
+
+    def _resource_entry(self, payload: Dict[str, Any], resource_type: str) -> Optional[dict]:
+        for rest in payload.get("rest") or []:
+            for resource in rest.get("resource") or []:
+                if resource.get("type") == resource_type:
+                    return resource
+        return None
+
+    def _summarize_capabilities(self, payload: Dict[str, Any], resource_type: str = "") -> dict:
+        """Keep the server identity and each resource's interactions."""
+        resources = []
+        for rest in payload.get("rest") or []:
+            for resource in rest.get("resource") or []:
+                if resource_type and resource.get("type") != resource_type:
+                    continue
+                item = {
+                    "type": resource.get("type"),
+                    "interaction": [
+                        interaction.get("code")
+                        for interaction in resource.get("interaction") or []
+                        if interaction.get("code")
+                    ],
+                }
+                if resource_type:
+                    item["searchParam"] = [
+                        {"name": param.get("name"), "type": param.get("type")}
+                        for param in resource.get("searchParam") or []
+                        if param.get("name")
+                    ]
+                resources.append(item)
+        return {
+            "resourceType": payload.get("resourceType"),
+            "fhirVersion": payload.get("fhirVersion"),
+            "status": payload.get("status"),
+            "software": payload.get("software"),
+            "implementation": payload.get("implementation"),
+            "format": payload.get("format"),
+            "resourceCount": len(resources),
+            "resources": resources,
+            "summary": True,
+        }
 
     def verify_connection(self) -> tuple[bool, str]:
         """Verify connectivity to the FHIR server using a capability statement.

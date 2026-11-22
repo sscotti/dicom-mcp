@@ -101,10 +101,12 @@ services:
     networks:
       - dicom-network
 
-  # DICOM Modality Worklist/MPPS service (Python + pynetdicom)
+  # DICOM Modality Worklist/MPPS service (Python + pynetdicom).
+  # Source is dicom-mwl-mpps in this repo. Build from its root so the Dockerfiles can copy config.py.
   mwl-mpps:
     build:
-      context: ./dicom-mwl-mpps/docker/mwl-mpps
+      context: ./dicom-mwl-mpps
+      dockerfile: docker/mwl-mpps/Dockerfile
     ports:
       - "4104:104"
     environment:
@@ -117,13 +119,15 @@ services:
       - mysql
     volumes:
       - ./dicom-mwl-mpps/worklist:/worklist
+      - ./dicom-mwl-mpps/config.py:/app/config.py:ro
     networks:
       - dicom-network
 
   # FastAPI helper for creating and viewing MWL/MPPS records
   mwl-api:
     build:
-      context: ./dicom-mwl-mpps/docker/mwl-api
+      context: ./dicom-mwl-mpps
+      dockerfile: docker/mwl-api/Dockerfile
     ports:
       - "8000:8000"
     environment:
@@ -136,6 +140,7 @@ services:
       - mysql
     volumes:
       - ./dicom-mwl-mpps/worklist:/worklist
+      - ./dicom-mwl-mpps/config.py:/app/config.py:ro
     networks:
       - dicom-network
 

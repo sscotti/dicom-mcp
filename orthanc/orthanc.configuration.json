@@ -24,7 +24,7 @@
         // "/usr/share/orthanc/plugins-available/libOrthancWebViewer.so",  // Legacy web viewer
         // "/usr/share/orthanc/plugins-available/libOsimisWebViewer.so",  // Osimis web viewer
         // "/usr/share/orthanc/plugins-available/libOsimisWebViewerAlpha.so",  // Osimis alpha
-        "/usr/share/orthanc/plugins-available/libOrthancWSI.so",
+        // "/usr/share/orthanc/plugins-available/libOrthancWSI.so",  // Fails startup tests on orthancteam/orthanc:25.10.5-full
         // "/usr/share/orthanc/plugins-available/libOrthancSTL.so",  // STL mesh export
         // "/usr/share/orthanc/plugins-available/libOrthancNeuro.so",  // Neuroimaging tools
         // "/usr/share/orthanc/plugins-available/libOrthancIndexer.so",  // Advanced indexing

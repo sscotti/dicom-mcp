@@ -1,16 +1,18 @@
 {
     "mcpServers": {
         "dicom-mcp": {
-            "command": "/Users/macbookpro/Desktop/dicom-mcp/venv/bin/python",
+            "command": "/absolute/path/to/dicom-mcp/venv/bin/python",
             "args": [
                 "-m",
                 "dicom_mcp",
-                "/Users/macbookpro/Desktop/dicom-mcp/configuration.yaml"
+                "/absolute/path/to/dicom-mcp/configuration.yaml",
+                "--transport",
+                "stdio"
             ],
             "env": {
-                "PYTHONPATH": "/Users/macbookpro/Desktop/dicom-mcp/src"
+                "PYTHONPATH": "/absolute/path/to/dicom-mcp/src"
             },
-            "cwd": "/Users/macbookpro/Desktop/dicom-mcp"
+            "cwd": "/absolute/path/to/dicom-mcp"
         }
     }
 }

@@ -2,7 +2,7 @@
 
 This guide explains how to configure Cursor IDE to use your DICOM MCP server with persistent system prompts.
 
-> **Important**: For **MCP server development and testing**, **MCP Jam is recommended** as it's specifically designed for that purpose. Cursor is better suited for general code development where you want MCP tools available in context. See "When to Use Each" section below.
+> **Important**: Use the [official MCP Inspector](https://github.com/modelcontextprotocol/inspector) to call and debug tools. Use Cursor when you want those tools available while editing the repo.
 
 ## Why Use Cursor?
 
@@ -10,7 +10,7 @@ This guide explains how to configure Cursor IDE to use your DICOM MCP server wit
 - ✅ **Integrated Development**: Access DICOM tools directly from your IDE while coding
 - ✅ **Better Context**: Cursor understands your codebase and can use DICOM tools in context
 - ✅ **No Manual Copy-Paste**: System prompts are configured once and reused
-- ⚠️ **Limited MCP Features**: Not as feature-rich as MCP Jam for MCP-specific development/testing
+- ⚠️ **Tool testing**: The MCP Inspector is the clearer place to browse and call tools one at a time
 
 ## Setup Instructions
 
@@ -22,16 +22,18 @@ Cursor uses a configuration file at `~/.cursor/mcp.json`. Create or edit this fi
 {
   "mcpServers": {
     "dicom-mcp": {
-      "command": "/Users/macbookpro/Desktop/dicom-mcp/venv/bin/python",
+      "command": "/absolute/path/to/dicom-mcp/venv/bin/python",
       "args": [
         "-m",
         "dicom_mcp",
-        "/Users/macbookpro/Desktop/dicom-mcp/configuration.yaml"
+        "/absolute/path/to/dicom-mcp/configuration.yaml",
+        "--transport",
+        "stdio"
       ],
       "env": {
-        "PYTHONPATH": "/Users/macbookpro/Desktop/dicom-mcp/src"
+        "PYTHONPATH": "/absolute/path/to/dicom-mcp/src"
       },
-      "cwd": "/Users/macbookpro/Desktop/dicom-mcp"
+      "cwd": "/absolute/path/to/dicom-mcp"
     }
   }
 }
@@ -41,7 +43,7 @@ Cursor uses a configuration file at `~/.cursor/mcp.json`. Create or edit this fi
 
 ### 2. Configure OpenAI API Key (Optional)
 
-If you have your own OpenAI API key and want to use ChatGPT models directly (similar to MCP Jam):
+If you have your own OpenAI API key and want to use ChatGPT models directly:
 
 **Getting Your API Key from .env File:**
 
@@ -79,7 +81,7 @@ If your OpenAI API key is stored in your project's `.env` file:
 
 **Benefits**:
 - Use ChatGPT models (GPT-4, GPT-4 Turbo, etc.) directly in Cursor
-- Similar experience to MCP Jam with ChatGPT
+- ChatGPT models available inside Cursor
 - Still get Cursor's integrated development features
 - Your API usage will be billed to your OpenAI account
 
@@ -196,49 +198,21 @@ Cursor will automatically call the appropriate DICOM MCP tools to fulfill your r
 **OpenAI API Key Support**: You can configure Cursor to use your own OpenAI API key (see Step 2 above), which gives you:
 
 - ✅ Direct access to ChatGPT models (GPT-4, GPT-4 Turbo, etc.)
-- ✅ Similar experience to using ChatGPT in MCP Jam
+- ✅ ChatGPT models available while you edit the repo
 - ✅ Full control over which OpenAI model to use
 - ✅ Your API usage billed directly to your OpenAI account
 
-**Provider Selection**:
-- **MCP Jam**: Allows you to easily switch between multiple providers (ChatGPT, Claude, Gemini, Ollama, etc.) in the web interface
-- **Cursor with OpenAI API Key**: Uses ChatGPT models directly, but doesn't have the same easy provider switching interface as MCP Jam
-- **Cursor without API Key**: Uses Cursor's default AI models
-
 **When to Use Each**:
 
-**For MCP Development & Testing:**
-- **MCP Jam is Recommended** ✅
-  - Designed specifically for MCP server development and testing
-  - Better tool visibility and interaction
-  - Easy provider switching for testing
-  - More flexible prompt and session management
-  - Better debugging of MCP tools
+- **MCP Inspector** for listing and calling tools, prompts, and resources. No account.
+- **Cursor** for editing this repo with the DICOM tools available in chat.
 
-**For General Code Development:**
-- **Cursor with OpenAI API Key** ✅
-  - When you want AI assistance in your IDE while coding
-  - Access to MCP tools while working on code
-  - Better codebase context integration
-  - Persistent settings
-
-**Best Practice:**
-- **Use MCP Jam** for MCP-specific development, testing tools, and provider comparison
-- **Use Cursor** for general coding tasks where you occasionally need MCP tools in context
-- **Both**: Use MCP Jam to develop/test your MCP server, Cursor for everyday coding with MCP tools available
-
-## Benefits Comparison
-
-| Feature | Cursor | MCP Jam Guest Mode |
-|---------|--------|-------------------|
-| Persistent System Prompts | ✅ Yes | ❌ No |
-| Integrated with Codebase | ✅ Yes | ❌ No |
-| Context Awareness | ✅ Yes | ❌ Limited |
-| No Account Required | ✅ Yes | ✅ Yes |
-| Web Interface | ❌ No | ✅ Yes |
-| Multiple LLM Provider Selection | ⚠️ Limited (OpenAI with API key) | ✅ Yes (ChatGPT, Claude, Gemini, Ollama, etc.) |
-| Provider Switching | ❌ No | ✅ Yes (in Playground) |
-| Use Your Own OpenAI API Key | ✅ Yes | ✅ Yes |
+| Feature | Cursor | MCP Inspector |
+|---------|--------|----------------|
+| Call tools one at a time | Limited | Yes |
+| Account required | No | No |
+| Stays inside the editor | Yes | No, local browser |
+| Persistent system prompt | Yes | No |
 
 ## See Also
 

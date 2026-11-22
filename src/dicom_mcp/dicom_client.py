@@ -638,7 +638,7 @@ class DicomClient:
             dicom_file = received_files[0]
             
             # Read the DICOM file
-            ds = dcmread(dicom_file)
+            ds = dcmread(dicom_file, force=True)
             
             # Check if it's an encapsulated PDF
             if (hasattr(ds, 'SOPClassUID') and 

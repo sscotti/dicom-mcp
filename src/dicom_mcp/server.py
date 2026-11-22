@@ -12,7 +12,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Any, AsyncIterator, Optional, Tuple, Union
+from typing import Dict, List, Any, AsyncIterator, Optional, Tuple
 
 from mcp.server.fastmcp import FastMCP, Context
 try:
@@ -66,6 +66,30 @@ def _format_query_result(results: List[Dict[str, Any]], empty_message: str = "No
         Dictionary with 'result' key containing the results list
     """
     return {"result": results if results else []}
+
+
+def _parse_fhir_query(query: str) -> Tuple[str, Dict[str, str]]:
+    """Split "name=Smith" or "Patient?name=Smith&gender=male" into a type and params."""
+    text = (query or "").strip()
+    if not text:
+        return "", {}
+    resource_type = ""
+    if "?" in text:
+        resource_type, text = text.split("?", 1)
+        resource_type = resource_type.strip().strip("/")
+    params: Dict[str, str] = {}
+    for part in text.split("&"):
+        part = part.strip()
+        if not part:
+            continue
+        if "=" not in part:
+            raise ValueError(f"Query item '{part}' must look like name=Smith")
+        key, value = part.split("=", 1)
+        key = key.strip()
+        if not key:
+            raise ValueError(f"Query item '{part}' is missing a parameter name")
+        params[key] = value.strip()
+    return resource_type, params
 
 
 def create_dicom_mcp_server(config_path: str, name: str = "DICOM MCP") -> FastMCP:
@@ -160,7 +184,7 @@ def create_dicom_mcp_server(config_path: str, name: str = "DICOM MCP") -> FastMC
     mcp = FastMCP(name, lifespan=lifespan)
     
     # Register resources using FastMCP's ResourceManager
-    # This makes resources visible in MCP Jam's Resources panel
+    # This makes resources visible in an MCP client's Resources panel
     # Resources are loaded from resources/manifest.yaml
     # Reference: https://github.com/modelcontextprotocol/python-sdk/tree/main/src/mcp/server/fastmcp/resources
     config_path_obj = Path(config_path).resolve()
@@ -509,7 +533,7 @@ def create_dicom_mcp_server(config_path: str, name: str = "DICOM MCP") -> FastMC
         config = dicom_ctx.config
         
         # Return human-readable text instead of dict to avoid FastMCP stringifying JSON
-        # This prevents the schema validation error in MCP Jam
+        # This prevents a schema validation error in MCP clients
         nodes_str = ', '.join(config.nodes.keys())
         return f"Current node: {config.current_node}\nAvailable nodes: {nodes_str}\nStatus: success"
     
@@ -1123,37 +1147,33 @@ def create_dicom_mcp_server(config_path: str, name: str = "DICOM MCP") -> FastMC
     
     @mcp.tool()
     def fhir_search_resource(
-        type: str,
-        searchParam: Optional[Union[Dict[str, Any], str]] = None,
+        resource_type: str = "",
+        query: str = "",
+        count: int = 10,
         ctx: Context = None
     ) -> Dict[str, Any]:
-        """Search any FHIR resource type with arbitrary search parameters.
-        
+        """Search FHIR resources. Both the type and the query can be left blank.
+
+        A blank call lists a short page of Patient, ImagingStudy, ServiceRequest,
+        and DiagnosticReport resources. Set resource_type to limit the search
+        to one type. query is a FHIR search string such as "name=Smith" or
+        "Patient?name=Smith". It is not required.
+
         Args:
-            type: The FHIR resource type (e.g., "Patient", "Observation", "ImagingStudy")
-            searchParam: Search parameters as dictionary or JSON string, e.g. {"patient": "Patient/123"} or {"name": "Smith", "birthdate": "1990-01-01"}
-        
-        Returns:
-            FHIR Bundle resource containing search results.
+            resource_type: FHIR type, for example "Patient". Empty searches the common types.
+            query: Optional search string, "name=Smith" or "status=active".
+            count: Maximum matches to return for each type.
         """
         dicom_ctx = ctx.request_context.lifespan_context
         if not dicom_ctx.fhir_client:
             raise ValueError("FHIR server is not configured. Add 'fhir_servers' section to configuration.yaml")
-        # Normalize searchParam: MCP clients may send a JSON string instead of a dict
-        params = searchParam
-        if params is None:
-            params = {}
-        elif isinstance(params, str):
-            try:
-                params = json.loads(params) if params.strip() else {}
-            except json.JSONDecodeError as e:
-                raise ValueError(f"searchParam must be a valid JSON object: {e}") from e
-        if not isinstance(params, dict):
-            raise ValueError("searchParam must be a dictionary or JSON string")
+        query_type, params = _parse_fhir_query(query)
+        chosen_type = resource_type or query_type
         try:
-            return dicom_ctx.fhir_client.search_resource(type, params)
+            return dicom_ctx.fhir_client.search_resource(chosen_type, params, count=count)
         except Exception as e:
-            raise Exception(f"Error searching FHIR resource {type}: {str(e)}")
+            label = chosen_type or "common FHIR types"
+            raise Exception(f"Error searching {label}: {str(e)}")
 
     @mcp.tool()
     def fhir_delete_resource(
@@ -1181,20 +1201,24 @@ def create_dicom_mcp_server(config_path: str, name: str = "DICOM MCP") -> FastMC
     @mcp.tool()
     def fhir_get_capabilities(
         resource_type: str = "",
+        summary: bool = True,
         ctx: Context = None
     ) -> Dict[str, Any]:
-        """Get the FHIR "CapabilityStatement" or per-resource metadata.
+        """Get the FHIR CapabilityStatement, summarized by default.
 
         Args:
-            resource_type: FHIR resource type (optional, empty string means whole server metadata)
+            resource_type: FHIR resource type. Empty means the whole server.
+            summary: When true, return the server identity and each resource's
+                interactions. The full HAPI statement is about 2 MB and stalls
+                a browser inspector. Set summary to false for the raw document.
         Returns:
-            FHIR CapabilityStatement (usually "/metadata") or resource metadata.
+            A short capability summary, or the raw CapabilityStatement.
         """
         dicom_ctx = ctx.request_context.lifespan_context
         if not dicom_ctx.fhir_client:
             raise ValueError("FHIR server is not configured. Add 'fhir_servers' section to configuration.yaml")
         try:
-            return dicom_ctx.fhir_client.get_capabilities(resource_type)
+            return dicom_ctx.fhir_client.get_capabilities(resource_type, summary=summary)
         except Exception as e:
             raise Exception(f"Error getting FHIR capabilities: {str(e)}")
     
@@ -2238,8 +2262,7 @@ def create_dicom_mcp_server(config_path: str, name: str = "DICOM MCP") -> FastMC
     def get_system_prompt(ctx: Context = None) -> Dict[str, Any]:
         """Get the recommended system prompt for use with this DICOM MCP server.
         
-        Returns the system prompt text that should be configured in MCP Jam
-        or other MCP clients for optimal LLM interactions with this server.
+        Returns the system prompt text to paste into an MCP client.
         
         Returns:
             Dictionary containing the system prompt text
@@ -2276,7 +2299,7 @@ Important reminders:
             return {
                 "success": True,
                 "prompt": prompt_text,
-                "message": "Copy this prompt into your MCP client's system prompt field (e.g., MCP Jam Playground tab, or Cursor IDE settings)"
+                "message": "Copy this prompt into your MCP client's system prompt field, such as Cursor settings."
             }
         except Exception as e:
             logger.error(f"Failed to read system prompt: {e}")

@@ -71,8 +71,7 @@ current_fhir: "siim"
 1. **Start HAPI FHIR Server:**
 
 ```bash
-cd tests
-docker-compose -f docker-compose-fhir.yaml up -d
+docker compose up -d hapi-fhir
 ```
 
 2. **Verify it's running:**
@@ -94,13 +93,20 @@ current_fhir: "hapi_local"
 
 4. **Access HAPI UI:**
 
-- HAPI JPA Server UI: <http://localhost:8080/hapi-fhir-jpaserver/>
 - Base FHIR endpoint: <http://localhost:8080/fhir>
+
+5. **Load sample patients, orders, studies, and reports:**
+
+```bash
+python tests/populate_synthetic_fhir_data.py
+```
+
+List them with `fhir_search_resource` and `resource_type` set to `Patient`. Leave `query` empty.
 
 **Stop HAPI Server:**
 
 ```bash
-docker-compose -f docker-compose-fhir.yaml down
+docker compose stop hapi-fhir
 ```
 
 ## Using Multiple FHIR Servers
@@ -162,11 +168,12 @@ Once a FHIR server is configured, you'll have access to:
 - `verify_fhir_connection` - Test FHIR server connectivity
 - `list_fhir_servers` - List configured FHIR servers
 - `switch_fhir_server` - Switch to a different FHIR server without restarting
-- `fhir_search_patient` - Search for Patient resources
-- `fhir_search_imaging_study` - Search for ImagingStudy resources
+- `fhir_search_resource` - List or search resources. A blank call returns a short page of Patient, ImagingStudy, ServiceRequest, and DiagnosticReport. Set `resource_type` for one type, including Observation. `query` is optional (`name=Smith`, `name:contains=mit`). Each match is an id and a short summary; use `fhir_read_resource` for the full resource
+- `fhir_get_capabilities` - Short summary of the server. Set `summary` to false only when you need the raw document
 - `fhir_read_resource` - Read any FHIR resource by type and ID
 - `fhir_create_resource` - Create new FHIR resources
 - `fhir_update_resource` - Update existing FHIR resources
+- `fhir_delete_resource` - Delete a FHIR resource by type and ID
 
 ## Troubleshooting
 

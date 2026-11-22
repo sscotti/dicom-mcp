@@ -20,43 +20,46 @@ A comprehensive test environment with enhanced Orthanc DICOM servers featuring m
 1. Start enhanced Orthanc DICOM servers with Docker Compose:
 
 ```bash
-docker-compose up -d
+docker compose up -d
 ```
 
-2. Install test dependencies:
+2. From the repository root, install the project and copy the environment file:
 
 ```bash
-uv pip install -r pyproject.toml --extra dev
+cp .env.example .env
+pip install -e ".[dev]"
 ```
 
 ## 🧪 Running Tests
 
-Run tests using pytest:
+From the repository root:
 
 ```bash
-pytest test_dicom_mcp.py
+pytest
 ```
+
+`.env` sets `ORTHANC_WEB_SCHEME=https` and `ORTHANC_WEB_VERIFY=false`, which these tests need because Orthanc is served over TLS.
 
 ## 🌐 Access Points
 
 ### **Orthanc 1 (Primary - PostgreSQL Database: orthanc1):**
 
-- **Web UI**: <http://localhost:8042>
-- **Explorer2**: <http://localhost:8042/ui/app/>
-- **OHIF Viewer**: <http://localhost:8042/ohif/>
-- **Stone Viewer**: <http://localhost:8042/stone-webviewer/>
-- **VolView (3D)**: <http://localhost:8042/volview/>
-- **DICOMweb API**: <http://localhost:8042/dicom-web>
+- **Web UI**: <https://localhost:8042>
+- **Explorer2**: <https://localhost:8042/ui/app/>
+- **OHIF Viewer**: <https://localhost:8042/ohif/>
+- **Stone Viewer**: <https://localhost:8042/stone-webviewer/>
+- **VolView (3D)**: <https://localhost:8042/volview/>
+- **DICOMweb API**: <https://localhost:8042/dicom-web>
 - **DICOM Port**: 4242
 
 ### **Orthanc 2 (Secondary - PostgreSQL Database: orthanc2):**
 
-- **Web UI**: <http://localhost:8043>
-- **Explorer2**: <http://localhost:8043/ui/app/>
-- **OHIF Viewer**: <http://localhost:8043/ohif/>
-- **Stone Viewer**: <http://localhost:8043/stone-webviewer/>
-- **VolView (3D)**: <http://localhost:8043/volview/>
-- **DICOMweb API**: <http://localhost:8043/dicom-web>
+- **Web UI**: <https://localhost:8043>
+- **Explorer2**: <https://localhost:8043/ui/app/>
+- **OHIF Viewer**: <https://localhost:8043/ohif/>
+- **Stone Viewer**: <https://localhost:8043/stone-webviewer/>
+- **VolView (3D)**: <https://localhost:8043/volview/>
+- **DICOMweb API**: <https://localhost:8043/dicom-web>
 - **DICOM Port**: 4243
 
 ### Configuration
@@ -79,10 +82,7 @@ For the DICOM MCP server:
 1. Verify Orthanc is running
 2. Perform a DICOM C-ECHO verification
 3. Upload a minimal test DICOM dataset
-4. Test the DICOM MCP server tools:
-   - verify_connection
-   - query_patients
-   - query_studies
-   - query_series
-   - query_instances
-   - get_attribute_presets
+4. Call the DICOM client and attribute presets the server uses:
+   - `verify_connection`, `query_patients`, and `query_studies` (these are also MCP tools)
+   - `query_series` and `query_instance` (client methods; not separate MCP tools)
+   - `get_attribute_presets`
