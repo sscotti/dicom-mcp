@@ -50,7 +50,9 @@ That builds the images and starts the stack with `docker-compose.override.yml`. 
 |----------|--------|-------------|
 | `/` | GET | Dashboard |
 | `/health` | GET | Database connectivity |
-| `/mwl` | GET | MWL list |
+| `/mwl` | GET | MWL list (summary columns) |
+| `/mwl/{id}` | GET | Full DICOM dataset for one MWL row |
+| `/mwl/{id}/json` | GET | Same detail as JSON |
 | `/mpps` | GET | MPPS list |
 | `/mwl/create_from_json` | POST | Create an MWL entry from JSON |
 | `/docs` | GET | OpenAPI UI |
